@@ -6,12 +6,6 @@ ARG DEBIAN_VERSION=bookworm-20250428-slim
 
 ARG BUILDER_IMAGE="hexpm/elixir:${ELIXIR_VERSION}-erlang-${OTP_VERSION}-debian-${DEBIAN_VERSION}"
 ARG RUNNER_IMAGE="debian:${DEBIAN_VERSION}"
-# bot1: FFmpeg comes from the published Pinchflat image. The pinned yt-dlp
-# FFmpeg-Builds release the upstream Dockerfile downloaded (autobuild-2024-07-30)
-# has been removed, and newer builds can hit illegal-instruction errors (#347).
-ARG FFMPEG_IMAGE="ghcr.io/kieraneglin/pinchflat:latest"
-
-FROM ${FFMPEG_IMAGE} AS ffmpeg_source
 
 FROM ${BUILDER_IMAGE} AS builder
 
@@ -33,6 +27,14 @@ RUN apt-get update -y && \
     # Hex and Rebar
     mix local.hex --force && \
     mix local.rebar --force && \
+    # FFmpeg (latest build that doesn't cause an illegal instruction error for some users - see #347)
+    export FFMPEG_DOWNLOAD=$(case ${TARGETPLATFORM:-linux/amd64} in \
+    "linux/amd64")   echo "https://github.com/yt-dlp/FFmpeg-Builds/releases/download/autobuild-2024-07-30-14-10/ffmpeg-N-116468-g0e09f6d690-linux64-gpl.tar.xz"   ;; \
+    "linux/arm64")   echo "https://github.com/yt-dlp/FFmpeg-Builds/releases/download/autobuild-2024-07-30-14-10/ffmpeg-N-116468-g0e09f6d690-linuxarm64-gpl.tar.xz" ;; \
+    *)               echo ""        ;; esac) && \
+    curl -L ${FFMPEG_DOWNLOAD} --output /tmp/ffmpeg.tar.xz && \
+    tar -xf /tmp/ffmpeg.tar.xz --strip-components=2 --no-anchored -C /usr/local/bin/ "ffmpeg" && \
+    tar -xf /tmp/ffmpeg.tar.xz --strip-components=2 --no-anchored -C /usr/local/bin/ "ffprobe" && \
     # Cleanup
     apt-get clean && \
     rm -f /var/lib/apt/lists/*_*
@@ -74,8 +76,8 @@ FROM ${RUNNER_IMAGE}
 ARG TARGETPLATFORM
 ARG PORT=8945
 
-COPY --from=ffmpeg_source /usr/bin/ffmpeg /usr/bin/ffmpeg
-COPY --from=ffmpeg_source /usr/bin/ffprobe /usr/bin/ffprobe
+COPY --from=builder ./usr/local/bin/ffmpeg /usr/bin/ffmpeg
+COPY --from=builder ./usr/local/bin/ffprobe /usr/bin/ffprobe
 
 RUN apt-get update -y && \
     # System packages
