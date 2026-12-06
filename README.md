@@ -177,6 +177,7 @@ If you change this setting and it works well for you, please leave a comment on 
 | `DATABASE_TIMEOUT_MS`       | No        | `15000`                   | Raise (e.g. to `60000`) if logs show `timed out because it queued and checked out the connection`                                         |
 | `DATABASE_BUSY_TIMEOUT_MS`  | No        | `2000`                    | How long a write waits for SQLite's lock. Raise (e.g. to `15000`) if logs show `Database busy`                                            |
 | `DATABASE_POOL_SIZE`        | No        | `1`                       | Number of database connections                                                                                                            |
+| `TEMP_DOWNLOAD_PATH`        | No        |                           | Download into this container path first, then move finished files into `/downloads`. Useful when `/downloads` is a network share          |
 | `TZ_DATA_DIR`               | No        | `/etc/elixir_tzdata_data` | The container path where the timezone database is stored                                                                                  |
 | `BASE_ROUTE_PATH`           | No        | `/`                       | The base path for route generation. Useful when running behind certain reverse proxies - prefixes must be stripped.                       |
 | `YT_DLP_WORKER_CONCURRENCY` | No        | `2`                       | The number of concurrent workers that use `yt-dlp` _per queue_. Set to 1 if you're getting IP limited, otherwise don't touch it           |
