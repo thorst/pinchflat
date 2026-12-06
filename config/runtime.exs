@@ -103,6 +103,7 @@ if config_env() == :prod do
       nil -> []
       value -> [pool_size: String.to_integer(value)]
     end
+
   # For running PF in a subdirectory via a reverse proxy
   base_route_path = System.get_env("BASE_ROUTE_PATH", "/")
   enable_ipv6 = String.length(System.get_env("ENABLE_IPV6", "")) > 0
