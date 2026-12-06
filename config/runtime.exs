@@ -62,7 +62,10 @@ config :pinchflat, Oban,
     # Keep old jobs for 30 days for display in the UI
     {Oban.Plugins.Pruner, max_age: 30 * 24 * 60 * 60},
     # Rescue orphaned jobs stuck in "executing" state after crash/restart
-    {Oban.Plugins.Lifeline, rescue_after: :timer.minutes(30)},
+    # Lifeline re-queues any job "executing" longer than this, even one that's still
+    # running, so it must be longer than the slowest real download (multi-GB videos
+    # can take well over 30 minutes)
+    {Oban.Plugins.Lifeline, rescue_after: :timer.hours(3)},
     {Oban.Plugins.Cron,
      crontab: [
        {"#{current_minute} #{current_hour} * * *", Pinchflat.YtDlp.UpdateWorker},
@@ -90,6 +93,14 @@ if config_env() == :prod do
   # How long a DB query may hold a connection before it's killed. Slow storage (e.g. HDD
   # arrays or FUSE-backed paths) plus concurrent indexing can exceed the 15s default
   {database_timeout, _} = Integer.parse(System.get_env("DATABASE_TIMEOUT_MS", "15000"))
+  # How long a write waits for SQLite's lock before failing with "Database busy"
+  {database_busy_timeout, _} = Integer.parse(System.get_env("DATABASE_BUSY_TIMEOUT_MS", "2000"))
+  # Number of DB connections. Unset keeps the default from config.exs
+  database_pool_size_opts =
+    case System.get_env("DATABASE_POOL_SIZE") do
+      nil -> []
+      value -> [pool_size: String.to_integer(value)]
+    end
   # For running PF in a subdirectory via a reverse proxy
   base_route_path = System.get_env("BASE_ROUTE_PATH", "/")
   enable_ipv6 = String.length(System.get_env("ENABLE_IPV6", "")) > 0
@@ -113,10 +124,14 @@ if config_env() == :prod do
 
   config :tzdata, :data_dir, tz_data_path
 
-  config :pinchflat, Pinchflat.Repo,
-    database: db_path,
-    journal_mode: journal_mode,
-    timeout: database_timeout
+  config :pinchflat,
+         Pinchflat.Repo,
+         [
+           database: db_path,
+           journal_mode: journal_mode,
+           timeout: database_timeout,
+           busy_timeout: database_busy_timeout
+         ] ++ database_pool_size_opts
 
   config :pinchflat, Pinchflat.PromEx, disabled: !enable_prometheus
 
